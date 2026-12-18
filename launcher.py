@@ -10,7 +10,7 @@
         --name ChuvSuLauncher --distpath dist --workpath build launcher.py
 
 Папка проекта ищется по списку кандидатов (первая подходящая побеждает):
-  1. каталог, где лежит сам лаунчер (установленный %LOCALAPPDATA%\Programs\…);
+  1. каталог, где лежит сам лаунчер (установленный %LOCALAPPDATA%\\Programs\\…);
   2. каталог выше лаунчера (лаунчер в подпапке установки);
   3. %LOCALAPPDATA%\Programs\ChuvSuAutoAttend;
   4. каталог этого скрипта (запуск из дерева проекта).
