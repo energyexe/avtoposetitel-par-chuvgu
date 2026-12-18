@@ -1,0 +1,75 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Project specific
+browser_profile/
+unsloth-tmp/
+hc_probe/
+Python/
+AppData/
+Microsoft/
+pip/
+%SystemDrive%/
+# Generated schedule data may contain personal course information.
+schedule.json
+
+# Local captures, portal dumps and development probes may contain account or
+# session data. Keep screenshots/logs out of the public repository.
+*.png
+*.html
+*.log
+*.txt
+!README.md
+!requirements.txt
+!schedule.json.example
+!test_*.py
+!*.spec
+!app.ico
+_*
+crop_*
+old_gui_*.py
+gui_tk_legacy.py
+hallmark_skill.md
+HANDOFF.md
+
+# Environment variables
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
