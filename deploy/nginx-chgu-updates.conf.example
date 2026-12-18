@@ -1,0 +1,37 @@
+# Copy to /etc/nginx/sites-available/chgu.energyexe.ru after DNS is ready.
+# Keep the release archive outside the public root if you do not want direct
+# downloads; the application only needs the JSON manifest URL.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name chgu.energyexe.ru;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name chgu.energyexe.ru;
+
+    root /var/www/chgu-updates;
+    index manifest.json;
+    autoindex off;
+
+    ssl_certificate /etc/letsencrypt/live/chgu.energyexe.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/chgu.energyexe.ru/privkey.pem;
+
+    location ~ /\. { return 404; }
+    location / {
+        try_files $uri =404;
+        add_header Content-Type application/json always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "no-cache" always;
+    }
+}

@@ -14,11 +14,13 @@ import time
 import urllib.error
 import urllib.request
 
+from dotenv import load_dotenv
 from PySide6.QtCore import QObject, Signal
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, '.env')
 LOG_PATH = os.path.join(BASE_DIR, 'live_run.log')
+load_dotenv(ENV_PATH, override=False)
 APP_VERSION = os.getenv('APP_VERSION', '0.1.0')
 UPDATE_MANIFEST_URL = os.getenv('UPDATE_MANIFEST_URL', '').strip()
 
