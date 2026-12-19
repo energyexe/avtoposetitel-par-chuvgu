@@ -3,8 +3,8 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QProcess, QUrl
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QDesktopServices
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QFrame,
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QPlainTextEdit, QTableWidget, QTableWidgetItem, QHeaderView, QStackedWidget,
@@ -256,6 +256,60 @@ class MainWindow(QMainWindow):
     def _update_result(self, result):
         self.update_button.setEnabled(True)
         self.update_status.setText(result.get('message', 'Нет данных.'))
+        if not result.get('available'):
+            return
+        version = result.get('version', 'новая')
+        package_url = str(result.get('url') or '').strip()
+        sha256 = str(result.get('sha256') or '').strip()
+        size = int(result.get('size') or 0)
+        if package_url.startswith('https://') and len(sha256) == 64 and size > 0:
+            answer = QMessageBox.question(
+                self,
+                'Доступно обновление',
+                f'Доступна версия {version}. Установить её сейчас?\n\n'
+                'Приложение закроется, проверит пакет и запустится снова.',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                if self._start_updater(package_url, sha256, size):
+                    self.update_status.setText('Обновление устанавливается…')
+                    self.update_button.setEnabled(False)
+                    QTimer.singleShot(150, self.close)
+                    return
+                QMessageBox.warning(self, 'Обновление', 'Не найден локальный обновлятор.')
+        download_url = str(result.get('installer_url') or package_url).strip()
+        if download_url.startswith('https://'):
+            QMessageBox.information(
+                self,
+                'Обновление доступно',
+                f'Версия {version} готова. Открою страницу загрузки установщика.',
+            )
+            QDesktopServices.openUrl(QUrl(download_url))
+
+    def _start_updater(self, package_url, sha256, size):
+        target = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, 'frozen', False) else BASE_DIR
+        if getattr(sys, 'frozen', False):
+            updater = os.path.join(target, 'ChuvSU-Updater.exe')
+            if not os.path.isfile(updater):
+                return False
+            program = updater
+            arguments = []
+        else:
+            updater = os.path.join(BASE_DIR, 'updater.py')
+            if not os.path.isfile(updater):
+                return False
+            program = sys.executable
+            arguments = [updater]
+        restart = os.path.join(target, 'ChuvSU.exe') if getattr(sys, 'frozen', False) else sys.executable
+        arguments += [
+            '--pid', str(os.getpid()), '--package-url', package_url,
+            '--sha256', sha256, '--size', str(size), '--target', target,
+            '--restart', restart,
+        ]
+        if not getattr(sys, 'frozen', False):
+            arguments += ['--restart-arg', os.path.join(BASE_DIR, 'gui.py')]
+        return QProcess.startDetached(program, arguments, target)
 
     def _bot_state(self, text, running):
         self.status.setText(('●  ' if running else '○  ') + text)

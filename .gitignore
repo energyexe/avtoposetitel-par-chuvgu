@@ -72,6 +72,13 @@ debug_live_page.py
 probe_gui_size.py
 shot_gui.py
 inst_iscc.bat
+ChuvSU.spec
+Publish-ChuvSU.*
+installer/dist/
+installer/build/
+release_build/
+release_artifacts*/
+ChuvSU-*.spec
 
 # Environment variables
 .env

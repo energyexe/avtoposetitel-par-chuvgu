@@ -1,8 +1,9 @@
 {
   "version": "0.1.0",
-  "url": "https://github.com/energyexe/avtoposetitel-par-chuvgu/releases",
-  "sha256": "",
-  "size": 0,
+  "url": "https://chgu.energyexe.ru/updates/ChuvSU-Attender-0.1.0.zip",
+  "installer_url": "https://chgu.energyexe.ru/updates/ChuvSU-Setup.exe",
+  "sha256": "B4F635EF2F379AFB7A0C162150F16BF5B65199534B67DCF92B9FF5890DBDC161",
+  "size": 99967023,
   "published_at": "2026-12-19T00:00:00Z",
-  "notes": "Публичная версия проекта"
+  "notes": "Первая готовая версия автопосещателя пар ЧувГУ"
 }

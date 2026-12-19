@@ -1,6 +1,7 @@
 {
   "version": "0.2.0",
   "url": "https://chgu.energyexe.ru/updates/ChuvSU-Attender-0.2.0.zip",
+  "installer_url": "https://chgu.energyexe.ru/updates/ChuvSU-Setup.exe",
   "sha256": "replace-with-release-sha256",
   "size": 0,
   "published_at": "2026-12-19T00:00:00Z",

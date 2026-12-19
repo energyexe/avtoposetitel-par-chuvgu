@@ -344,6 +344,9 @@ class Backend(QObject):
                         'available': True,
                         'version': latest,
                         'url': str(payload.get('url') or '').strip(),
+                        'sha256': str(payload.get('sha256') or '').strip(),
+                        'size': int(payload.get('size') or 0),
+                        'installer_url': str(payload.get('installer_url') or '').strip(),
                         'notes': str(payload.get('notes') or '').strip(),
                         'message': f'Доступна версия {latest}.',
                     }

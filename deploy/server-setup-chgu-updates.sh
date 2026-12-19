@@ -54,12 +54,18 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     autoindex off;
     location ~ /\. { return 404; }
-    location / {
+    location = /updates/manifest.json {
         try_files \$uri =404;
-        add_header Content-Type application/json always;
+        default_type application/json;
         add_header X-Content-Type-Options nosniff always;
         add_header Cache-Control "no-cache" always;
     }
+    location /updates/ {
+        try_files \$uri =404;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "public, max-age=3600" always;
+    }
+    location / { return 404; }
 }
 EOF
 nginx -t

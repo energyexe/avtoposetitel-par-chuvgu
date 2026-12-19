@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Entry point kept compatible with the existing Windows launcher."""
+"""Точка входа графической панели."""
 import sys
 
 try:
