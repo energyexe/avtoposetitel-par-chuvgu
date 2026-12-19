@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.3",
-    "url":  "https://chgu.energyexe.ru/updates/ChuvSU-Attender-0.1.3.zip",
+    "version":  "0.1.4",
+    "url":  "https://chgu.energyexe.ru/updates/ChuvSU-Attender-0.1.4.zip",
     "installer_url":  "https://chgu.energyexe.ru/updates/ChuvSU-Setup.exe",
-    "sha256":  "853f0b04150111253e93d195515e9fe37366453eb7fb05217d27ccce27f7375b",
-    "size":  99593868,
-    "installer_sha256":  "b3365bf486188b63d303284f2eb762a41c07ae7d1028f09270db901c378aec7e",
-    "installer_size":  12716698,
-    "published_at":  "2026-12-19T02:04:25Z",
+    "sha256":  "efa0c68b510cdd5aedf96de89f7bbe54454a6cbdaa430fbad1ce51fbad2cc31b",
+    "size":  99650319,
+    "installer_sha256":  "82ceac65cc20161fcacafa3b3f36400031ddde0017207325f5b71e7ccc6516c0",
+    "installer_size":  12716737,
+    "published_at":  "2026-12-19T02:19:26Z",
     "notes":  "Новая версия автопосещателя пар ЧувГУ"
 }
