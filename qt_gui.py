@@ -2,6 +2,7 @@
 import os
 import sys
 import time
+import ctypes
 
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QProcess, QUrl
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QDesktopServices
@@ -51,6 +52,23 @@ QScrollBar::handle:vertical { background:#435a70; border-radius:3px; min-height:
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }
 """
+
+_INSTANCE_MUTEX = None
+
+
+def _acquire_instance():
+    """Prevent a second panel window during an update restart or double click."""
+    global _INSTANCE_MUTEX
+    if os.name != 'nt':
+        return True
+    handle = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\ChuvSUAutoAttender')
+    if not handle:
+        return True
+    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return False
+    _INSTANCE_MUTEX = handle
+    return True
 
 
 def label(text, name=None):
@@ -109,6 +127,7 @@ class MainWindow(QMainWindow):
         self._outgoing_animation = None
         self._requested_page = 0
         self._start_after_schedule = False
+        self._updating = False
         self._create_ui()
         self._connect_backend()
         self._timer = QTimer(self); self._timer.timeout.connect(self._update_elapsed); self._timer.start(1000)
@@ -275,7 +294,8 @@ class MainWindow(QMainWindow):
                 if self._start_updater(package_url, sha256, size):
                     self.update_status.setText('Обновление устанавливается…')
                     self.update_button.setEnabled(False)
-                    QTimer.singleShot(150, self.close)
+                    self._updating = True
+                    QTimer.singleShot(250, QApplication.instance().quit)
                     return
                 QMessageBox.warning(self, 'Обновление', 'Не найден локальный обновлятор.')
         download_url = str(result.get('installer_url') or package_url).strip()
@@ -403,6 +423,9 @@ class MainWindow(QMainWindow):
         if self._requested_page == 1: self.navigate(0)
 
     def closeEvent(self, event):
+        if self._updating:
+            event.accept()
+            return
         if self.backend.is_bot_running():
             answer = QMessageBox.question(self, 'Бот ещё работает', 'Остановить автопосещатель при выходе из панели?', QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
             if answer == QMessageBox.StandardButton.Cancel: event.ignore(); return
@@ -411,6 +434,8 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    if not _acquire_instance():
+        return 0
     app = QApplication(sys.argv); app.setStyle('Fusion'); app.setStyleSheet(STYLE)
     try: initial = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     except ValueError: initial = 0

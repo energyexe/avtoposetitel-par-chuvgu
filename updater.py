@@ -13,10 +13,12 @@ import argparse
 import ctypes
 import hashlib
 import os
+import queue
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -52,7 +54,7 @@ def _safe_url(value: str) -> str:
     return value.strip()
 
 
-def _download(url: str, destination: Path) -> tuple[str, int]:
+def _download(url: str, destination: Path, progress=None) -> tuple[str, int]:
     digest = hashlib.sha256()
     size = 0
     request = urllib.request.Request(
@@ -60,6 +62,7 @@ def _download(url: str, destination: Path) -> tuple[str, int]:
         headers={"User-Agent": "ChuvSU-Attender-Updater", "Accept": "application/zip"},
     )
     with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as target:
+        total = int(response.headers.get("Content-Length") or 0)
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
@@ -67,6 +70,8 @@ def _download(url: str, destination: Path) -> tuple[str, int]:
             target.write(chunk)
             digest.update(chunk)
             size += len(chunk)
+            if progress:
+                progress(size, total)
     return digest.hexdigest(), size
 
 
@@ -214,6 +219,114 @@ def _show_error(message: str) -> None:
         pass
 
 
+def _perform_update(args, notify=None) -> tuple[int, str]:
+    """Run the update and return (exit_code, error_text)."""
+    try:
+        if notify:
+            notify("Жду закрытия программы…")
+        deadline = time.monotonic() + 45
+        while _process_exists(args.pid) and time.monotonic() < deadline:
+            time.sleep(0.25)
+        if _process_exists(args.pid):
+            raise RuntimeError("программа не закрылась вовремя")
+
+        target = Path(args.target).resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="chuvsu-download-") as temporary:
+            package = Path(temporary) / "package.zip"
+            if notify:
+                notify("Загружаю пакет обновления…")
+            digest, size = _download(
+                args.package_url,
+                package,
+                lambda current, total: notify(
+                    f"Загружаю пакет: {current / 1024 / 1024:.1f} МБ"
+                    + (f" из {total / 1024 / 1024:.1f} МБ" if total else "")
+                ) if notify else None,
+            )
+            if notify:
+                notify("Проверяю контрольную сумму…")
+            if args.sha256 and digest.lower() != args.sha256.lower():
+                raise ValueError("контрольная сумма пакета не совпадает")
+            if args.size and size != args.size:
+                raise ValueError("размер пакета не совпадает с манифестом")
+            if notify:
+                notify("Устанавливаю обновление…")
+            install_package(package, target, digest, size)
+
+        restart = Path(args.restart)
+        if not restart.is_file():
+            raise FileNotFoundError("после обновления не найден файл запуска")
+        subprocess.Popen([str(restart), *args.restart_arg], cwd=str(restart.parent), close_fds=True)
+        _schedule_cleanup(args.cleanup_self)
+        return 0, ""
+    except Exception as error:
+        _schedule_cleanup(args.cleanup_self)
+        return 1, str(error)
+
+
+def _run_visible(args) -> int:
+    """Show a small progress window while the update is being installed."""
+    try:
+        import tkinter as tk
+        from tkinter import messagebox, ttk
+    except Exception:
+        code, error = _perform_update(args)
+        if error:
+            _show_error(f"Не удалось установить обновление:\n{error}")
+        return code
+
+    root = tk.Tk()
+    root.title("Обновление автопосещателя пар ЧувГУ")
+    root.geometry("500x190")
+    root.resizable(False, False)
+    root.configure(bg="#101822")
+    root.protocol("WM_DELETE_WINDOW", lambda: None)
+    tk.Label(root, text="Обновление автопосещателя пар ЧувГУ", bg="#101822", fg="#f4f7fb", font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=26, pady=(24, 8))
+    status = tk.StringVar(value="Подготовка…")
+    tk.Label(root, textvariable=status, bg="#101822", fg="#cbd6e1", font=("Segoe UI", 10)).pack(anchor="w", padx=26)
+    progress = ttk.Progressbar(root, mode="indeterminate", length=448)
+    progress.pack(padx=26, pady=(24, 10))
+    progress.start(12)
+    events = queue.Queue()
+    result = {}
+
+    def notify(text):
+        events.put(('status', text))
+
+    def worker():
+        result['value'] = _perform_update(args, notify)
+        events.put(('done', None))
+
+    def poll_events():
+        try:
+            while True:
+                kind, value = events.get_nowait()
+                if kind == 'status':
+                    status.set(value)
+                else:
+                    finish()
+                    return
+        except queue.Empty:
+            pass
+        root.after(100, poll_events)
+
+    def finish():
+        progress.stop()
+        code, error = result['value']
+        if error:
+            root.destroy()
+            _show_error(f"Не удалось установить обновление:\n{error}")
+        else:
+            status.set("Готово")
+            root.after(450, root.destroy)
+
+    threading.Thread(target=worker, daemon=True).start()
+    root.after(100, poll_events)
+    root.mainloop()
+    return result.get('value', (1, 'обновление не завершилось'))[0]
+
+
 def _schedule_cleanup(path: str) -> None:
     if not path:
         return
@@ -263,34 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     if _relaunch_outside_installation(list(argv or sys.argv[1:])):
         return 0
 
-    try:
-        deadline = time.monotonic() + 45
-        while _process_exists(args.pid) and time.monotonic() < deadline:
-            time.sleep(0.25)
-        if _process_exists(args.pid):
-            raise RuntimeError("программа не закрылась вовремя")
-
-        target = Path(args.target).resolve()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="chuvsu-download-") as temporary:
-            package = Path(temporary) / "package.zip"
-            digest, size = _download(args.package_url, package)
-            if args.sha256 and digest.lower() != args.sha256.lower():
-                raise ValueError("контрольная сумма пакета не совпадает")
-            if args.size and size != args.size:
-                raise ValueError("размер пакета не совпадает с манифестом")
-            install_package(package, target, digest, size)
-
-        restart = Path(args.restart)
-        if not restart.is_file():
-            raise FileNotFoundError("после обновления не найден файл запуска")
-        subprocess.Popen([str(restart), *args.restart_arg], cwd=str(restart.parent), close_fds=True)
-        _schedule_cleanup(args.cleanup_self)
-        return 0
-    except Exception as error:
-        _schedule_cleanup(args.cleanup_self)
-        _show_error(f"Не удалось установить обновление:\n{error}")
-        return 1
+    return _run_visible(args)
 
 
 if __name__ == "__main__":

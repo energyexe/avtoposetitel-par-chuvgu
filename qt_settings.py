@@ -23,6 +23,12 @@ class SettingsPage(QWidget):
         "STATUS_POLL_SECONDS": "Проверять портал каждые, секунд",
         "WEBINAR_LISTEN_ONLY_TIMEOUT_SECONDS": "Ждать кнопку аудио, секунд",
     }
+    DEFAULT_VALUES = {
+        "SUBGROUP": "1",
+        "BROWSER_CHANNEL": "msedge",
+        "STATUS_POLL_SECONDS": "60",
+        "WEBINAR_LISTEN_ONLY_TIMEOUT_SECONDS": "15",
+    }
 
     def __init__(self, backend, parent=None):
         super().__init__(parent)
@@ -262,7 +268,7 @@ class SettingsPage(QWidget):
             self.status.setText(f"Не удалось прочитать настройки: {exc}")
             return
         for key in self.entries:
-            self._set_value(key, values.get(key, ""))
+            self._set_value(key, values.get(key, self.DEFAULT_VALUES.get(key, "")))
         if self._password_entries:
             self.password_toggle.setChecked(False)
         # Не занимать экран служебным сообщением при обычном открытии.
