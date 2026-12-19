@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -18,10 +19,18 @@ from dotenv import load_dotenv
 from PySide6.QtCore import QObject, Signal
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ENV_PATH = os.path.join(BASE_DIR, '.env')
+USER_DATA_DIR = os.path.join(os.getenv('APPDATA') or BASE_DIR, 'ChuvSU')
+ENV_PATH = os.path.join(USER_DATA_DIR, '.env')
+LEGACY_ENV_PATH = os.path.join(BASE_DIR, '.env')
 LOG_PATH = os.path.join(BASE_DIR, 'live_run.log')
+if not os.path.exists(ENV_PATH) and os.path.exists(LEGACY_ENV_PATH):
+    os.makedirs(USER_DATA_DIR, exist_ok=True)
+    try:
+        shutil.copy2(LEGACY_ENV_PATH, ENV_PATH)
+    except OSError:
+        pass
 load_dotenv(ENV_PATH, override=False)
-APP_VERSION = os.getenv('APP_VERSION', '0.1.4')
+APP_VERSION = '0.1.4'
 UPDATE_MANIFEST_URL = (
     os.getenv('UPDATE_MANIFEST_URL', '').strip()
     or 'https://chgu.energyexe.ru/updates/manifest.json'

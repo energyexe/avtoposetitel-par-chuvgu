@@ -7,7 +7,16 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env", override=False)
+USER_DATA_DIR = Path(os.getenv("APPDATA") or BASE_DIR) / "ChuvSU"
+ENV_PATH = USER_DATA_DIR / ".env"
+LEGACY_ENV_PATH = BASE_DIR / ".env"
+if not ENV_PATH.exists() and LEGACY_ENV_PATH.exists():
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.copy2(LEGACY_ENV_PATH, ENV_PATH)
+    except OSError:
+        pass
+load_dotenv(ENV_PATH, override=False)
 
 
 def _first_env(*names):
@@ -55,7 +64,16 @@ WEBINAR_DOMAIN_START = _int_env("WEBINAR_DOMAIN_START", 1)
 WEBINAR_DOMAIN_END = _int_env("WEBINAR_DOMAIN_END", 50)
 WEBINAR_DOMAIN_RANGE = range(WEBINAR_DOMAIN_START, WEBINAR_DOMAIN_END + 1)
 WEBINAR_BASE_DOMAIN = os.getenv("WEBINAR_BASE_DOMAIN", "chuvsu.ru").strip()
-BROWSER_PROFILE_DIR = os.getenv("BROWSER_PROFILE_DIR", "browser_profile")
+_configured_profile = os.getenv("BROWSER_PROFILE_DIR", "").strip()
+BROWSER_PROFILE_DIR = _configured_profile or str(USER_DATA_DIR / "browser_profile")
+if not _configured_profile:
+    legacy_profile = BASE_DIR / "browser_profile"
+    user_profile = Path(BROWSER_PROFILE_DIR)
+    if not user_profile.exists() and legacy_profile.exists():
+        try:
+            shutil.copytree(legacy_profile, user_profile)
+        except OSError:
+            pass
 
 HEADLESS_MODE = os.getenv("HEADLESS_MODE", "false").strip().lower() in {
     "1", "true", "yes", "on"

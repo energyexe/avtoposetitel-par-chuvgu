@@ -61,11 +61,15 @@ def _acquire_instance():
     global _INSTANCE_MUTEX
     if os.name != 'nt':
         return True
-    handle = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\ChuvSUAutoAttender')
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel32.CreateMutexW(None, False, 'Local\\ChuvSUAutoAttender')
     if not handle:
         return True
-    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-        ctypes.windll.kernel32.CloseHandle(handle)
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        kernel32.CloseHandle(handle)
         return False
     _INSTANCE_MUTEX = handle
     return True
