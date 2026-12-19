@@ -16,7 +16,7 @@ class SettingsPage(QWidget):
     BASIC_KEYS = {"LOGIN", "PASSWORD", "SUBGROUP"}
     ADVANCED_KEYS = {"BROWSER_CHANNEL", "STATUS_POLL_SECONDS", "WEBINAR_LISTEN_ONLY_TIMEOUT_SECONDS"}
     LABELS = {
-        "LOGIN": "Логин",
+        "LOGIN": "Логин (email)",
         "PASSWORD": "Пароль",
         "SUBGROUP": "Подгруппа",
         "BROWSER_CHANNEL": "Браузер",

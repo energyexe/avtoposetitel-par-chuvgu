@@ -28,7 +28,7 @@ UPDATE_MANIFEST_URL = (
 )
 
 SETTINGS_FIELDS = [
-    ('LOGIN', 'Логин'),
+    ('LOGIN', 'Логин (email)'),
     ('PASSWORD', 'Пароль', True),
     ('SUBGROUP', 'Подгруппа'),
     ('URL_WEBINARS', 'URL страницы «Мои вебинары»'),
