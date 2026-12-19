@@ -101,6 +101,35 @@ def _copy_user_data(old_root: Path, new_root: Path) -> None:
                 shutil.copy2(source, target)
 
 
+def _running_from_target(target_root: Path) -> bool:
+    if not getattr(sys, "frozen", False):
+        return False
+    try:
+        return Path(sys.executable).resolve().parent == target_root.resolve()
+    except OSError:
+        return False
+
+
+def _schedule_file_replace(source: Path, destination: Path) -> None:
+    """Replace a locked updater after this process exits."""
+    def quote(value: Path) -> str:
+        return str(value).replace("'", "''")
+
+    script = (
+        f"$src='{quote(source)}';$dst='{quote(destination)}';"
+        "for($i=0;$i -lt 60;$i++){"
+        "try{"
+        "if(Test-Path -LiteralPath $dst){Remove-Item -LiteralPath $dst -Force -ErrorAction Stop};"
+        "Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop;exit 0"
+        "}catch{Start-Sleep -Milliseconds 500}}"
+    )
+    subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", script],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        close_fds=True,
+    )
+
+
 def _replace_installation(stage_root: Path, target_root: Path) -> None:
     app = _find_app(stage_root)
     if app.parent != stage_root:
@@ -108,22 +137,52 @@ def _replace_installation(stage_root: Path, target_root: Path) -> None:
             shutil.move(str(item), stage_root / item.name)
         shutil.rmtree(app.parent, ignore_errors=True)
 
-    backup = target_root.with_name(target_root.name + ".backup-" + str(os.getpid()))
-    moved_old = False
+    target_root.mkdir(parents=True, exist_ok=True)
+    _copy_user_data(target_root, stage_root)
+    backup = Path(tempfile.mkdtemp(prefix="chuvsu-backup-"))
+    changed = []
+    pending_updater = None
     try:
-        _copy_user_data(target_root, stage_root)
-        if target_root.exists():
-            target_root.rename(backup)
-            moved_old = True
-        stage_root.rename(target_root)
+        for item in stage_root.iterdir():
+            destination = target_root / item.name
+            if item.name in {".env", "browser_profile"} and destination.exists():
+                continue
+            if item.name.lower() == "chuvsu-updater.exe" and _running_from_target(target_root):
+                pending_updater = backup / "ChuvSU-Updater.exe"
+                shutil.move(str(item), pending_updater)
+                _schedule_file_replace(pending_updater, destination)
+                continue
+            if destination.exists():
+                saved = backup / item.name
+                if destination.is_dir():
+                    shutil.copytree(destination, saved)
+                else:
+                    shutil.copy2(destination, saved)
+            if destination.is_dir():
+                shutil.rmtree(destination)
+            elif destination.exists():
+                destination.unlink()
+            shutil.move(str(item), destination)
+            changed.append(item.name)
     except Exception:
-        if target_root.exists() and not moved_old:
-            shutil.rmtree(target_root, ignore_errors=True)
-        if moved_old and backup.exists() and not target_root.exists():
-            backup.rename(target_root)
+        for name in changed:
+            destination = target_root / name
+            if destination.is_dir():
+                shutil.rmtree(destination, ignore_errors=True)
+            else:
+                destination.unlink(missing_ok=True)
+            saved = backup / name
+            if saved.is_dir():
+                shutil.copytree(saved, destination)
+            elif saved.exists():
+                shutil.copy2(saved, destination)
+        if pending_updater and pending_updater.exists():
+            pending_updater.unlink(missing_ok=True)
         raise
-    if moved_old:
-        shutil.rmtree(backup, ignore_errors=True)
+    finally:
+        # A pending updater is moved by the helper process after this one exits.
+        if not pending_updater:
+            shutil.rmtree(backup, ignore_errors=True)
 
 
 def install_package(package: Path, target: Path, expected_sha256: str, expected_size: int) -> None:
