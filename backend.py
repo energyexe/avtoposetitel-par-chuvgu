@@ -30,7 +30,7 @@ if not os.path.exists(ENV_PATH) and os.path.exists(LEGACY_ENV_PATH):
     except OSError:
         pass
 load_dotenv(ENV_PATH, override=False)
-APP_VERSION = '0.1.5'
+APP_VERSION = '0.1.6'
 UPDATE_MANIFEST_URL = (
     os.getenv('UPDATE_MANIFEST_URL', '').strip()
     or 'https://chgu.energyexe.ru/updates/manifest.json'
