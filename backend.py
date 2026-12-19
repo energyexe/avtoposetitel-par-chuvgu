@@ -62,6 +62,13 @@ def project_python():
     return venv if os.path.exists(venv) else sys.executable
 
 
+def worker_command(*arguments):
+    """Run the CLI worker from source or dispatch it through the frozen app."""
+    if getattr(sys, 'frozen', False):
+        return [sys.executable, *arguments]
+    return [project_python(), os.path.join(BASE_DIR, 'main.py'), *arguments]
+
+
 def parse_env(path=ENV_PATH):
     values = {}
     if os.path.exists(path):
@@ -127,9 +134,8 @@ class Backend(QObject):
 
     def start_bot(self, dry=False, check_site=True):
         label = 'dry-run' if dry else 'полный сценарий'
-        args = [project_python(), os.path.join(BASE_DIR, 'main.py')]
-        if dry:
-            args.append('--dry-run')
+        args = worker_command('--dry-run' if dry else '')
+        args = [arg for arg in args if arg]
         with self._lock:
             if self.is_bot_running():
                 return False
@@ -216,7 +222,7 @@ class Backend(QObject):
             payload = {'lessons': None, 'error': None}
             try:
                 process_options = _process_args(
-                    [project_python(), os.path.join(BASE_DIR, 'main.py'), '--dump-lessons']
+                    worker_command('--dump-lessons')
                 )
                 # Schedule refresh is a background check. It must not open a
                 # visible browser or disturb the room window used by the bot.
