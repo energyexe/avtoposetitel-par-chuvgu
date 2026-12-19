@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import queue
 import shutil
 import subprocess
 import tempfile
@@ -57,10 +58,10 @@ def _find_app(directory: Path) -> Path:
 
 
 def _shortcut(executable: Path) -> None:
+    link = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Автопосещатель пар ЧувГУ.lnk"
+    link.parent.mkdir(parents=True, exist_ok=True)
     try:
         shell = __import__("win32com.client", fromlist=["Dispatch"]).Dispatch("WScript.Shell")
-        link = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Автопосещатель пар ЧувГУ.lnk"
-        link.parent.mkdir(parents=True, exist_ok=True)
         shortcut = shell.CreateShortcut(str(link))
         shortcut.TargetPath = str(executable)
         shortcut.WorkingDirectory = str(executable.parent)
@@ -70,18 +71,21 @@ def _shortcut(executable: Path) -> None:
         return
     except Exception:
         pass
-    # Windows ships with this COM host even when pywin32 is not installed.
-    script = Path(tempfile.mkstemp(suffix=".vbs")[1])
-    try:
-        script.write_text(
-            'Set shell = CreateObject("WScript.Shell")\n'
-            f'Set link = shell.CreateShortcut("{(Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Автопосещатель пар ЧувГУ.lnk")}")\n'
-            f'link.TargetPath = "{executable}"\nlink.WorkingDirectory = "{executable.parent}"\nlink.Save\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["wscript.exe", "//nologo", str(script)], check=False, creationflags=0x08000000)
-    finally:
-        script.unlink(missing_ok=True)
+    # PowerShell can create the same shell link without an extra dependency.
+    def quote(value: Path) -> str:
+        return str(value).replace("'", "''")
+    command = (
+        "$shell=New-Object -ComObject WScript.Shell;"
+        f"$link=$shell.CreateShortcut('{quote(link)}');"
+        f"$link.TargetPath='{quote(executable)}';"
+        f"$link.WorkingDirectory='{quote(executable.parent)}';"
+        f"$link.IconLocation='{quote(executable)},0';$link.Save()"
+    )
+    subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+        check=False,
+        creationflags=0x08000000,
+    )
 
 
 class Setup(tk.Tk):
@@ -92,6 +96,7 @@ class Setup(tk.Tk):
         self.resizable(False, False)
         self.configure(bg="#101822")
         self.status = tk.StringVar(value="Подготовка установки…")
+        self._events = queue.Queue()
         tk.Label(self, text="Автопосещатель пар ЧувГУ", bg="#101822", fg="#f4f7fb", font=("Segoe UI", 18, "bold")).pack(anchor="w", padx=28, pady=(28, 8))
         tk.Label(self, text="Установщик сам загрузит актуальную версию и создаст ярлык.", bg="#101822", fg="#9aabbd", font=("Segoe UI", 10)).pack(anchor="w", padx=28)
         self.progress = ttk.Progressbar(self, mode="indeterminate", length=464)
@@ -102,9 +107,41 @@ class Setup(tk.Tk):
     def _start(self):
         self.progress.start(12)
         threading.Thread(target=self._install, daemon=True).start()
+        self.after(100, self._poll_events)
 
     def _set_status(self, text: str):
-        self.after(0, self.status.set, text)
+        self._events.put(("status", text))
+
+    def _poll_events(self):
+        try:
+            while True:
+                event, value = self._events.get_nowait()
+                if event == "status":
+                    self.status.set(value)
+                elif event == "success":
+                    self._finish_success(Path(value))
+                    return
+                elif event == "error":
+                    self._finish_error(str(value))
+                    return
+        except queue.Empty:
+            pass
+        self.after(100, self._poll_events)
+
+    def _finish_success(self, executable: Path):
+        self.progress.stop()
+        self.status.set("Установка завершена")
+        self.after(650, lambda: self._launch(executable))
+
+    def _launch(self, executable: Path):
+        self.destroy()
+        subprocess.Popen([str(executable)], cwd=str(executable.parent))
+
+    def _finish_error(self, message: str):
+        self.progress.stop()
+        self.status.set("Установка не завершена")
+        messagebox.showerror("Автопосещатель пар ЧувГУ", message)
+        self.destroy()
 
     def _install(self):
         stage_parent = Path(tempfile.mkdtemp(prefix="chuvsu-setup-"))
@@ -141,15 +178,10 @@ class Setup(tk.Tk):
             stage.rename(INSTALL_DIR)
             executable = INSTALL_DIR / "ChuvSU.exe"
             _shortcut(executable)
-            self._set_status("Установка завершена")
-            self.after(650, lambda: (self.destroy(), subprocess.Popen([str(executable)], cwd=str(INSTALL_DIR))))
+            self._events.put(("success", str(executable)))
         except Exception as error:
-            self.progress.stop()
-            self._set_status("Установка не завершена")
-            self.after(0, lambda: messagebox.showerror("Автопосещатель пар ЧувГУ", str(error)))
+            self._events.put(("error", str(error)))
         finally:
-            if self.status.get() == "Установка завершена":
-                self.progress.stop()
             shutil.rmtree(stage_parent, ignore_errors=True)
 
 
