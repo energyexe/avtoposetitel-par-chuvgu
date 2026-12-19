@@ -58,34 +58,41 @@ def _find_app(directory: Path) -> Path:
 
 
 def _shortcut(executable: Path) -> None:
-    link = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Автопосещатель пар ЧувГУ.lnk"
-    link.parent.mkdir(parents=True, exist_ok=True)
+    links = [
+        Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Автопосещатель пар ЧувГУ.lnk",
+        Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop" / "Автопосещатель пар ЧувГУ.lnk",
+    ]
+    for link in links:
+        link.parent.mkdir(parents=True, exist_ok=True)
     try:
         shell = __import__("win32com.client", fromlist=["Dispatch"]).Dispatch("WScript.Shell")
-        shortcut = shell.CreateShortcut(str(link))
-        shortcut.TargetPath = str(executable)
-        shortcut.WorkingDirectory = str(executable.parent)
-        shortcut.IconLocation = f"{executable},0"
-        shortcut.Description = "Автопосещатель пар ЧувГУ"
-        shortcut.Save()
-        return
+        for link in links:
+            shortcut = shell.CreateShortcut(str(link))
+            shortcut.TargetPath = str(executable)
+            shortcut.WorkingDirectory = str(executable.parent)
+            shortcut.IconLocation = f"{executable},0"
+            shortcut.Description = "Автопосещатель пар ЧувГУ"
+            shortcut.Save()
     except Exception:
         pass
     # PowerShell can create the same shell link without an extra dependency.
     def quote(value: Path) -> str:
         return str(value).replace("'", "''")
-    command = (
-        "$shell=New-Object -ComObject WScript.Shell;"
-        f"$link=$shell.CreateShortcut('{quote(link)}');"
-        f"$link.TargetPath='{quote(executable)}';"
-        f"$link.WorkingDirectory='{quote(executable.parent)}';"
-        f"$link.IconLocation='{quote(executable)},0';$link.Save()"
-    )
-    subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
-        check=False,
-        creationflags=0x08000000,
-    )
+    for link in links:
+        if link.is_file():
+            continue
+        command = (
+            "$shell=New-Object -ComObject WScript.Shell;"
+            f"$link=$shell.CreateShortcut('{quote(link)}');"
+            f"$link.TargetPath='{quote(executable)}';"
+            f"$link.WorkingDirectory='{quote(executable.parent)}';"
+            f"$link.IconLocation='{quote(executable)},0';$link.Save()"
+        )
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+            check=False,
+            creationflags=0x08000000,
+        )
 
 
 class Setup(tk.Tk):
