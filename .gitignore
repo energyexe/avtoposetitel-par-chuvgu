@@ -66,6 +66,13 @@ gui_tk_legacy.py
 hallmark_skill.md
 HANDOFF.md
 
+# One-off local probes and Windows packaging helpers
+arrow_*.py
+debug_live_page.py
+probe_gui_size.py
+shot_gui.py
+inst_iscc.bat
+
 # Environment variables
 .env
 .env.local
