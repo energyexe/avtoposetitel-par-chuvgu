@@ -52,6 +52,7 @@ schedule.json
 *.png
 *.html
 *.log
+!logo.png
 *.txt
 !README.md
 !requirements.txt
