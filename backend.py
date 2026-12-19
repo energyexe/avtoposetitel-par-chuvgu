@@ -79,6 +79,9 @@ def parse_env(path=ENV_PATH):
 
 
 def write_env(path, values):
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     lines = []
     if os.path.exists(path):
         with open(path, encoding='utf-8-sig') as handle:
