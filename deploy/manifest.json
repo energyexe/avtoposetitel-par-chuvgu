@@ -2,10 +2,10 @@
   "version": "0.1.1",
   "url": "https://chgu.energyexe.ru/updates/ChuvSU-Attender-0.1.1.zip",
   "installer_url": "https://chgu.energyexe.ru/updates/ChuvSU-Setup.exe",
-  "sha256": "BBEBD1E06CFDA552547FAF976D9E6136D6A0EF94447FFC2A0F180C4B4CC3BD38",
-  "size": 99968726,
-  "installer_sha256": "5A7E22D1778EE91F83F9A7E1F8D54DD2A0677FDA305D61F160715C0CEDCBFF03",
-  "installer_size": 12878935,
+  "sha256": "B376E77ECD8078C1B0E5B1C2408E9C223145E76EF29180282A3A7AFE3A221DFE",
+  "size": 99971228,
+  "installer_sha256": "372001033946957BCA05E3BD6213479C681B01960801CE637F96560CF439AE9F",
+  "installer_size": 12879958,
   "published_at": "2026-12-19T00:00:00Z",
-  "notes": "Исправлен ярлык на рабочем столе и обновлён установщик"
+  "notes": "Исправлен ярлык на рабочем столе и обновлён обновлятор"
 }
