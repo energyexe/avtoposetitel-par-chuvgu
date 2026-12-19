@@ -35,7 +35,9 @@ ln -sfn "$SITE" "$ENABLED"
 nginx -t
 systemctl reload nginx
 
-certbot certonly --webroot -w /var/www/letsencrypt -d "$DOMAIN"
+certbot certonly --webroot -w /var/www/letsencrypt -d "$DOMAIN" \
+    --non-interactive --agree-tos --keep-until-expiring \
+    --register-unsafely-without-email
 
 cat > "$SITE" <<EOF
 server {
@@ -70,6 +72,7 @@ server {
 EOF
 nginx -t
 systemctl reload nginx
-curl --fail --silent --show-error "https://${DOMAIN}/updates/manifest.json"
+curl --fail --silent --show-error --resolve "${DOMAIN}:443:127.0.0.1" \
+    "https://${DOMAIN}/updates/manifest.json"
 echo
 echo "Готово: ${DOMAIN}/updates/manifest.json"
