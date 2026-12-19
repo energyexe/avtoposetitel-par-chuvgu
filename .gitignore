@@ -76,7 +76,7 @@ ChuvSU.spec
 Publish-ChuvSU.*
 installer/dist/
 installer/build/
-release_build/
+release_build*/
 release_artifacts*/
 ChuvSU-*.spec
 
