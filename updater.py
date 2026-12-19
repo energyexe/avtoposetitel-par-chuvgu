@@ -155,6 +155,39 @@ def _show_error(message: str) -> None:
         pass
 
 
+def _schedule_cleanup(path: str) -> None:
+    if not path:
+        return
+    if os.name != "nt":
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
+    command = f'timeout /t 2 /nobreak >nul & del /f /q "{path}"'
+    subprocess.Popen(
+        ["cmd.exe", "/d", "/c", command],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        close_fds=True,
+    )
+
+
+def _relaunch_outside_installation(argv: list[str]) -> bool:
+    """Run a frozen updater from %TEMP%, outside the folder it will replace."""
+    if os.name != "nt" or not getattr(sys, "frozen", False) or "--worker" in argv:
+        return False
+    worker = Path(tempfile.gettempdir()) / (
+        f"ChuvSU-Updater-{os.getpid()}-{int(time.time() * 1000)}.exe"
+    )
+    shutil.copy2(sys.executable, worker)
+    subprocess.Popen(
+        [str(worker), *argv, "--worker", "--cleanup-self", str(worker)],
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        close_fds=True,
+    )
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Обновление автопосещателя пар ЧувГУ")
     parser.add_argument("--pid", type=int, required=True)
@@ -164,7 +197,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", required=True)
     parser.add_argument("--restart", required=True)
     parser.add_argument("--restart-arg", action="append", default=[])
+    parser.add_argument("--worker", action="store_true")
+    parser.add_argument("--cleanup-self", default="")
     args = parser.parse_args(argv)
+
+    if _relaunch_outside_installation(list(argv or sys.argv[1:])):
+        return 0
 
     try:
         deadline = time.monotonic() + 45
@@ -188,8 +226,10 @@ def main(argv: list[str] | None = None) -> int:
         if not restart.is_file():
             raise FileNotFoundError("после обновления не найден файл запуска")
         subprocess.Popen([str(restart), *args.restart_arg], cwd=str(restart.parent), close_fds=True)
+        _schedule_cleanup(args.cleanup_self)
         return 0
     except Exception as error:
+        _schedule_cleanup(args.cleanup_self)
         _show_error(f"Не удалось установить обновление:\n{error}")
         return 1
 
