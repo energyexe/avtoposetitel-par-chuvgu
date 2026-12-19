@@ -22,7 +22,10 @@ ENV_PATH = os.path.join(BASE_DIR, '.env')
 LOG_PATH = os.path.join(BASE_DIR, 'live_run.log')
 load_dotenv(ENV_PATH, override=False)
 APP_VERSION = os.getenv('APP_VERSION', '0.1.0')
-UPDATE_MANIFEST_URL = os.getenv('UPDATE_MANIFEST_URL', '').strip()
+UPDATE_MANIFEST_URL = (
+    os.getenv('UPDATE_MANIFEST_URL', '').strip()
+    or 'https://chgu.energyexe.ru/updates/manifest.json'
+)
 
 SETTINGS_FIELDS = [
     ('LOGIN', 'Логин'),
