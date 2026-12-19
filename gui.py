@@ -6,7 +6,7 @@ import sys
 # A frozen build uses this same executable for the background CLI worker.
 # Dispatch before importing the Qt window so schedule refresh works without a
 # second source tree next to the executable.
-if __name__ == '__main__' and any(arg in {'--dump-lessons', '--dry-run'} for arg in sys.argv[1:]):
+if __name__ == '__main__' and any(arg in {'--dump-lessons', '--dry-run', '--run-bot'} for arg in sys.argv[1:]):
     from main import main as cli_main
     raise SystemExit(cli_main(sys.argv[1:]))
 

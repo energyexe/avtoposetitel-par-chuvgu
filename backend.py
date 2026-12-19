@@ -134,8 +134,7 @@ class Backend(QObject):
 
     def start_bot(self, dry=False, check_site=True):
         label = 'dry-run' if dry else 'полный сценарий'
-        args = worker_command('--dry-run' if dry else '')
-        args = [arg for arg in args if arg]
+        args = worker_command('--dry-run' if dry else '--run-bot')
         with self._lock:
             if self.is_bot_running():
                 return False
